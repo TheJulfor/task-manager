@@ -15,7 +15,19 @@ COLUMN_TITLES: Dict[str, str] = {
 SORTABLE_COLUMNS = ('id', 'priority', 'deadline', 'status')
 
 class TaskDialog(tk.Toplevel):
+    """Диалоговое окно для добавления или редактирования задачи."""
+
     def __init__(self, parent: tk.Tk, title: str, task_data: Optional[Dict[str, Any]] = None) -> None:
+        """Инициализирует диалоговое окно задачи.
+
+        :param parent: Родительское окно приложения.
+        :type parent: tk.Tk
+        :param title: Заголовок диалогового окна.
+        :type title: str
+        :param task_data: Данные редактируемой задачи (None при создании новой).
+        :type task_data: Optional[Dict[str, Any]]
+        """
+
         super().__init__(parent)
         self.title(title)
         self.geometry('420x360')
@@ -31,6 +43,8 @@ class TaskDialog(tk.Toplevel):
             self._fill_data()
 
     def _create_widgets(self) -> None:
+        """Создает и размещает элементы формы ввода данных задачи."""
+
         frame = ttk.Frame(self, padding=15)
         frame.pack(fill=tk.BOTH, expand=True)
 
@@ -47,7 +61,7 @@ class TaskDialog(tk.Toplevel):
         self.priority_combo.current(1)
         self.priority_combo.grid(row=2, column=1, sticky=tk.EW, pady=5)
 
-        ttk.Label(frame, text='Срок (ГГГГ-ММ-ДД):').grid(row=3, column=0, sticky=tk.W, pady=5)
+        ttk.Label(frame, text='Срок (ДД.ММ.ГГГГ):').grid(row=3, column=0, sticky=tk.W, pady=5)
         self.deadline_entry = ttk.Entry(frame, width=38)
         self.deadline_entry.grid(row=3, column=1, sticky=tk.EW, pady=5)
 
@@ -65,6 +79,8 @@ class TaskDialog(tk.Toplevel):
         frame.columnconfigure(1, weight=1)
 
     def _fill_data(self) -> None:
+        """Заполняет поля формы текущими данными редактируемой задачи."""
+
         if not self.task_data:
             return
         self.title_entry.insert(0, self.task_data['title'])
@@ -74,6 +90,8 @@ class TaskDialog(tk.Toplevel):
         self.status_combo.set(self.task_data['status'])
 
     def _on_save(self) -> None:
+        """Валидирует введенные данные, сохраняет результат и закрывает окно."""
+
         title = self.title_entry.get()
         description = self.desc_text.get('1.0', tk.END).strip()
         priority = self.priority_combo.get()
@@ -96,7 +114,11 @@ class TaskDialog(tk.Toplevel):
         self.destroy()
 
 class TaskManagerApp(tk.Tk):
+    """Главное окно приложения."""
+
     def __init__(self) -> None:
+        """Инициализирует главное окно, базу данных и загружает список задач."""
+
         super().__init__()
         self.title('Менеджер задач')
         self.geometry('950x580')
@@ -111,6 +133,8 @@ class TaskManagerApp(tk.Tk):
         self.refresh_tasks()
 
     def _create_widgets(self) -> None:
+        """Создает панель фильтров, таблицу задач и панель кнопок управления."""
+
         filter_frame = ttk.LabelFrame(self, text='Фильтры', padding=10)
         filter_frame.pack(fill=tk.X, padx=10, pady=(10, 0))
 
@@ -123,31 +147,17 @@ class TaskManagerApp(tk.Tk):
         self.date_to_entry.grid(row=0, column=3, sticky=tk.W, padx=(0, 10))
 
         ttk.Label(filter_frame, text='Статус:').grid(row=0, column=4, sticky=tk.W, padx=(0, 4))
-        self.status_filter = ttk.Combobox(
-            filter_frame,
-            values=('Все',) + logic.STATUSES,
-            state='readonly',
-            width=12,
-        )
+        self.status_filter = ttk.Combobox(filter_frame, values=('Все',) + logic.STATUSES, state='readonly', width=12)
         self.status_filter.set('Все')
         self.status_filter.grid(row=0, column=5, sticky=tk.W, padx=(0, 10))
 
         ttk.Label(filter_frame, text='Приоритет:').grid(row=0, column=6, sticky=tk.W, padx=(0, 4))
-        self.priority_filter = ttk.Combobox(
-            filter_frame,
-            values=('Все',) + logic.PRIORITIES,
-            state='readonly',
-            width=10,
-        )
+        self.priority_filter = ttk.Combobox(filter_frame, values=('Все',) + logic.PRIORITIES, state='readonly', width=10)
         self.priority_filter.set('Все')
         self.priority_filter.grid(row=0, column=7, sticky=tk.W, padx=(0, 12))
 
-        ttk.Button(filter_frame, text='Применить', command=self.refresh_tasks).grid(
-            row=0, column=8, padx=(0, 5)
-        )
-        ttk.Button(filter_frame, text='Сбросить', command=self.reset_filters).grid(
-            row=0, column=9
-        )
+        ttk.Button(filter_frame, text='Применить', command=self.refresh_tasks).grid(row=0, column=8, padx=(0, 5))
+        ttk.Button(filter_frame, text='Сбросить', command=self.reset_filters).grid(row=0, column=9)
 
         table_frame = ttk.Frame(self, padding=10)
         table_frame.pack(fill=tk.BOTH, expand=True)
@@ -183,6 +193,8 @@ class TaskManagerApp(tk.Tk):
         ttk.Button(btn_frame, text='Обновить', command=self.refresh_tasks).pack(side=tk.RIGHT, padx=5)
 
     def _update_headings(self) -> None:
+        """Обновляет заголовки колонок таблицы с учетом активной сортировки."""
+
         for col, title in COLUMN_TITLES.items():
             if col == self.sort_by:
                 arrow = ' ▼' if self.sort_reverse else ' ▲'
@@ -191,6 +203,12 @@ class TaskManagerApp(tk.Tk):
                 self.tree.heading(col, text=title)
 
     def sort_by_column(self, col: str) -> None:
+        """Переключает поле или направление сортировки при клике по заголовку колонки.
+
+        :param col: Имя колонки для сортировки.
+        :type col: str
+        """
+
         if self.sort_by == col:
             self.sort_reverse = not self.sort_reverse
         else:
@@ -200,6 +218,12 @@ class TaskManagerApp(tk.Tk):
         self.refresh_tasks()
 
     def _get_selected_task_id(self) -> Optional[int]:
+        """Возвращает ID выбранной в таблице задачи.
+
+        :return: ID выбранной задачи или None, если строка не выделена.
+        :rtype: Optional[int]
+        """
+
         selected = self.tree.selection()
         if not selected:
             messagebox.showwarning('Внимание', 'Выберите задачу в таблице.')
@@ -208,6 +232,12 @@ class TaskManagerApp(tk.Tk):
         return int(values[0])
 
     def _populate_table(self, tasks: List[Dict[str, Any]]) -> None:
+        """Очищает таблицу и заполняет её переданным списком задач.
+
+        :param tasks: Список словарей с задачами.
+        :type tasks: List[Dict[str, Any]]
+        """
+
         for item in self.tree.get_children():
             self.tree.delete(item)
         for task in tasks:
@@ -225,6 +255,8 @@ class TaskManagerApp(tk.Tk):
             )
 
     def refresh_tasks(self) -> None:
+        """Загружает задачи с учетом текущих фильтров и сортировки и обновляет таблицу."""
+
         date_from = self.date_from_entry.get().strip() or None
         date_to = self.date_to_entry.get().strip() or None
         status = self.status_filter.get()
@@ -244,6 +276,8 @@ class TaskManagerApp(tk.Tk):
             messagebox.showerror('Ошибка фильтрации', str(err))
 
     def reset_filters(self) -> None:
+        """Сбрасывает все фильтры и сортировку к значениям по умолчанию."""
+
         self.date_from_entry.delete(0, tk.END)
         self.date_to_entry.delete(0, tk.END)
         self.status_filter.set('Все')
@@ -254,6 +288,8 @@ class TaskManagerApp(tk.Tk):
         self.refresh_tasks()
 
     def add_task(self) -> None:
+        """Открывает окно создания новой задачи и сохраняет её в базу данных."""
+
         dialog = TaskDialog(self, 'Добавить задачу')
         self.wait_window(dialog)
         if dialog.result:
@@ -270,6 +306,8 @@ class TaskManagerApp(tk.Tk):
                 messagebox.showerror('Ошибка', str(err))
 
     def edit_task(self) -> None:
+        """Открывает окно редактирования выбранной задачи и сохраняет изменения."""
+
         task_id = self._get_selected_task_id()
         if task_id is None:
             return
@@ -295,6 +333,8 @@ class TaskManagerApp(tk.Tk):
                 messagebox.showerror('Ошибка', str(err))
 
     def delete_task(self) -> None:
+        """Удаляет выбранную задачу после подтверждения пользователя."""
+
         task_id = self._get_selected_task_id()
         if task_id is None:
             return

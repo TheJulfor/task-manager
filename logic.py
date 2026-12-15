@@ -6,6 +6,21 @@ PRIORITIES: Tuple[str, ...] = ('Низкий', 'Средний', 'Высокий
 STATUSES: Tuple[str, ...] = ('Новая', 'В процессе', 'Выполнена')
 
 def validate_task_data(title: str, priority: str, deadline: str, status: str) -> None:
+    """Проверяет корректность данных задачи перед сохранением.
+
+    :param title: Название задачи.
+    :type title: str
+    :param priority: Приоритет задачи.
+    :type priority: str
+    :param deadline: Срок выполнения в формате ДД.ММ.ГГГГ
+    :type deadline: str
+    :param status: Статус задачи.
+    :type status: str
+    :raises ValueError: Если название пустое, дата некорректна или указаны недопустимые приоритет/статус.
+    :return: None
+    :rtype: None
+    """
+
     if not title.strip():
         raise ValueError('Название задачи не может быть пустым.')
     if priority not in PRIORITIES:
@@ -14,11 +29,27 @@ def validate_task_data(title: str, priority: str, deadline: str, status: str) ->
         raise ValueError(f'Недопустимый статус: {status}')
 
     try:
-        datetime.strptime(deadline, '%Y-%m-%d')
+        datetime.strptime(deadline, '%d.%m.%Y')
     except ValueError:
-        raise ValueError('Неверный формат даты. Используйте ГГГГ-ММ-ДД (например, 2026-12-31).')
+        raise ValueError('Неверный формат даты. Используйте ДД.ММ.ГГГГ (например, 31.12.2026)')
 
 def add_task(title: str, description: str, priority: str, deadline: str, status: str = 'Новая') -> Optional[int]:
+    """Добавляет новую задачу в базу данных.
+
+    :param title: Название задачи.
+    :type title: str
+    :param description: Описание задачи.
+    :type description: str
+    :param priority: Приоритет задачи.
+    :type priority: str
+    :param deadline: Срок выполнения в формате ДД.ММ.ГГГГ
+    :type deadline: str
+    :param status: Статус задачи (по умолчанию 'Новая').
+    :type status: str
+    :return: ID созданной задачи или None при ошибке БД.
+    :rtype: Optional[int]
+    """
+
     validate_task_data(title, priority, deadline, status)
 
     query = '''
@@ -30,14 +61,46 @@ def add_task(title: str, description: str, priority: str, deadline: str, status:
     return db.execute(query, params)
 
 def get_all_tasks() -> List[Dict[str, Any]]:
+    """Возвращает список всех задач, отсортированных по ID.
+
+    :return: Список словарей с задачами.
+    :rtype: List[Dict[str, Any]]
+    """
+
     query = 'SELECT * FROM tasks ORDER BY id ASC'
     return db.fetchall(query)
 
 def get_task_by_id(task_id: int) -> Optional[Dict[str, Any]]:
+    """Возвращает задачу по её уникальному идентификатору.
+
+    :param task_id: ID задачи.
+    :type task_id: int
+    :return: Словарь с данными задачи или None, если задача не найдена.
+    :rtype: Optional[Dict[str, Any]]
+    """
+
     query = 'SELECT * FROM tasks WHERE id = ?'
     return db.fetchone(query, (task_id,))
 
 def update_task(task_id: int, title: str, description: str, priority: str, deadline: str, status: str) -> bool:
+    """Обновляет данные существующей задачи.
+
+    :param task_id: ID редактируемой задачи.
+    :type task_id: int
+    :param title: Новое название задачи.
+    :type title: str
+    :param description: Новое описание задачи.
+    :type description: str
+    :param priority: Новый приоритет задачи.
+    :type priority: str
+    :param deadline: Новый срок выполнения в формате ДД.ММ.ГГГГ
+    :type deadline: str
+    :param status: Новый статус задачи.
+    :type status: str
+    :return: True, если задача успешно обновлена, иначе False.
+    :rtype: bool
+    """
+
     validate_task_data(title, priority, deadline, status)
 
     query = '''
@@ -51,6 +114,14 @@ def update_task(task_id: int, title: str, description: str, priority: str, deadl
     return updated is not None and updated > 0
 
 def delete_task(task_id: int) -> bool:
+    """Удаляет задачу из базы данных по её ID.
+
+    :param task_id: ID удаляемой задачи.
+    :type task_id: int
+    :return: True, если задача удалена, иначе False.
+    :rtype: bool
+    """
+
     query = 'DELETE FROM tasks WHERE id = ?'
     deleted = db.execute_rowcount(query, (task_id,))
 
@@ -60,23 +131,42 @@ PRIORITY_ORDER: Dict[str, int] = {'Низкий': 1, 'Средний': 2, 'Вы�
 STATUS_ORDER: Dict[str, int] = {'Новая': 1, 'В процессе': 2, 'Выполнена': 3}
 
 def get_filtered_tasks(date_from: Optional[str] = None, date_to: Optional[str] = None, status: Optional[str] = None, priority: Optional[str] = None, sort_by: str = 'id', reverse: bool = False) -> List[Dict[str, Any]]:
+    """Возвращает отфильтрованный и отсортированный список задач.
+
+    :param date_from: Начальная дата диапазона сроков (ДД.ММ.ГГГГ).
+    :type date_from: Optional[str]
+    :param date_to: Конечная дата диапазона сроков (ДД.ММ.ГГГГ).
+    :type date_to: Optional[str]
+    :param status: Фильтр по статусу ('Все' или конкретный статус).
+    :type status: Optional[str]
+    :param priority: Фильтр по приоритету ('Все' или конкретный приоритет).
+    :type priority: Optional[str]
+    :param sort_by: Поле сортировки ('id', 'priority', 'deadline', 'status').
+    :type sort_by: str
+    :param reverse: Направление сортировки (True — по убыванию).
+    :type reverse: bool
+    :raises ValueError: Если указаны некорректные даты, статус или приоритет.
+    :return: Отфильтрованный и отсортированный список задач.
+    :rtype: List[Dict[str, Any]]
+    """
+
     query = 'SELECT * FROM tasks'
     filters: List[str] = []
     params: List[Any] = []
 
     if date_from:
         try:
-            datetime.strptime(date_from, '%Y-%m-%d')
+            datetime.strptime(date_from, '%d.%m.%Y')
         except ValueError:
-            raise ValueError('Неверный формат начальной даты. Используйте ГГГГ-ММ-ДД.')
+            raise ValueError('Неверный формат начальной даты. Используйте ДД.ММ.ГГГГ')
         filters.append('deadline >= ?')
         params.append(date_from)
 
     if date_to:
         try:
-            datetime.strptime(date_to, '%Y-%m-%d')
+            datetime.strptime(date_to, '%d.%m.%Y')
         except ValueError:
-            raise ValueError('Неверный формат конечной даты. Используйте ГГГГ-ММ-ДД.')
+            raise ValueError('Неверный формат конечной даты. Используйте ДД.ММ.ГГГГ')
         filters.append('deadline <= ?')
         params.append(date_to)
 

@@ -4,6 +4,14 @@ from typing import Any, Dict, List, Optional, Tuple
 DB_NAME: str = 'data.db'
 
 def init_db(db_name: str = DB_NAME) -> None:
+    """Инициализирует базу данных и создает таблицу задач, если она не существует.
+
+    :param db_name: Имя или путь к файлу базы данных.
+    :type db_name: str
+    :return: None
+    :rtype: None
+    """
+
     query = '''
     CREATE TABLE IF NOT EXISTS tasks (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -17,6 +25,18 @@ def init_db(db_name: str = DB_NAME) -> None:
     execute(query, db_name=db_name)
 
 def execute(query: str, params: Tuple[Any, ...] = (), db_name: str = DB_NAME) -> Optional[int]:
+    """Выполняет SQL-запрос.
+
+    :param query: Текст SQL-запроса.
+    :type query: str
+    :param params: Кортеж параметров для подстановки в запрос.
+    :type params: Tuple[Any, ...]
+    :param db_name: Имя или путь к файлу базы данных.
+    :type db_name: str
+    :return: ID последней вставленной записи или None при ошибке.
+    :rtype: Optional[int]
+    """
+
     connection: Optional[sqlite3.Connection] = None
     try:
         connection = sqlite3.connect(db_name)
@@ -34,6 +54,18 @@ def execute(query: str, params: Tuple[Any, ...] = (), db_name: str = DB_NAME) ->
             connection.close()
 
 def execute_rowcount(query: str, params: Tuple[Any, ...] = (), db_name: str = DB_NAME) -> Optional[int]:
+    """Выполняет SQL-запрос и возвращает количество затронутых строк.
+
+    :param query: Текст SQL-запроса.
+    :type query: str
+    :param params: Кортеж параметров для подстановки в запрос.
+    :type params: Tuple[Any, ...]
+    :param db_name: Имя или путь к файлу базы данных.
+    :type db_name: str
+    :return: Количество измененных или удаленных строк, либо None при ошибке.
+    :rtype: Optional[int]
+    """
+
     connection: Optional[sqlite3.Connection] = None
     try:
         connection = sqlite3.connect(db_name)
@@ -51,6 +83,18 @@ def execute_rowcount(query: str, params: Tuple[Any, ...] = (), db_name: str = DB
             connection.close()
 
 def fetchone(query: str,params: Tuple[Any, ...] = (),db_name: str = DB_NAME) -> Optional[Dict[str, Any]]:
+    """Выполняет SELECT-запрос и возвращает одну запись в виде словаря.
+
+    :param query: Текст SQL-запроса.
+    :type query: str
+    :param params: Кортеж параметров для подстановки в запрос.
+    :type params: Tuple[Any, ...]
+    :param db_name: Имя или путь к файлу базы данных.
+    :type db_name: str
+    :return: Словарь с данными записи или None, если запись не найдена или произошла ошибка.
+    :rtype: Optional[Dict[str, Any]]
+    """
+
     connection: Optional[sqlite3.Connection] = None
     result: Optional[Dict[str, Any]] = None
     try:
@@ -70,6 +114,18 @@ def fetchone(query: str,params: Tuple[Any, ...] = (),db_name: str = DB_NAME) -> 
     return result
 
 def fetchall(query: str,params: Tuple[Any, ...] = (),db_name: str = DB_NAME) -> List[Dict[str, Any]]:
+    """Выполняет SELECT-запрос и возвращает список записей в виде словарей.
+
+    :param query: Текст SQL-запроса.
+    :type query: str
+    :param params: Кортеж параметров для подстановки в запрос.
+    :type params: Tuple[Any, ...]
+    :param db_name: Имя или путь к файлу базы данных.
+    :type db_name: str
+    :return: Список словарей с найденными записями.
+    :rtype: List[Dict[str, Any]]
+    """
+
     connection: Optional[sqlite3.Connection] = None
     result: List[Dict[str, Any]] = []
     try:
