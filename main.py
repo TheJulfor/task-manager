@@ -4,6 +4,16 @@ from typing import Any, Dict, List, Optional
 import db
 import logic
 
+COLUMN_TITLES: Dict[str, str] = {
+    'id': 'ID',
+    'title': 'Название',
+    'description': 'Описание',
+    'priority': 'Приоритет',
+    'deadline': 'Срок',
+    'status': 'Статус',
+}
+SORTABLE_COLUMNS = ('id', 'priority', 'deadline', 'status')
+
 class TaskDialog(tk.Toplevel):
     def __init__(self, parent: tk.Tk, title: str, task_data: Optional[Dict[str, Any]] = None) -> None:
         super().__init__(parent)
@@ -89,33 +99,74 @@ class TaskManagerApp(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title('Менеджер задач')
-        self.geometry('900x550')
-        self.minsize(750, 450)
+        self.geometry('950x580')
+        self.minsize(850, 460)
+
+        self.sort_by: str = 'id'
+        self.sort_reverse: bool = False
 
         db.init_db()
         self._create_widgets()
+        self._update_headings()
         self.refresh_tasks()
 
     def _create_widgets(self) -> None:
+        filter_frame = ttk.LabelFrame(self, text='Фильтры', padding=10)
+        filter_frame.pack(fill=tk.X, padx=10, pady=(10, 0))
+
+        ttk.Label(filter_frame, text='Срок от:').grid(row=0, column=0, sticky=tk.W, padx=(0, 4))
+        self.date_from_entry = ttk.Entry(filter_frame, width=11)
+        self.date_from_entry.grid(row=0, column=1, sticky=tk.W, padx=(0, 10))
+
+        ttk.Label(filter_frame, text='до:').grid(row=0, column=2, sticky=tk.W, padx=(0, 4))
+        self.date_to_entry = ttk.Entry(filter_frame, width=11)
+        self.date_to_entry.grid(row=0, column=3, sticky=tk.W, padx=(0, 10))
+
+        ttk.Label(filter_frame, text='Статус:').grid(row=0, column=4, sticky=tk.W, padx=(0, 4))
+        self.status_filter = ttk.Combobox(
+            filter_frame,
+            values=('Все',) + logic.STATUSES,
+            state='readonly',
+            width=12,
+        )
+        self.status_filter.set('Все')
+        self.status_filter.grid(row=0, column=5, sticky=tk.W, padx=(0, 10))
+
+        ttk.Label(filter_frame, text='Приоритет:').grid(row=0, column=6, sticky=tk.W, padx=(0, 4))
+        self.priority_filter = ttk.Combobox(
+            filter_frame,
+            values=('Все',) + logic.PRIORITIES,
+            state='readonly',
+            width=10,
+        )
+        self.priority_filter.set('Все')
+        self.priority_filter.grid(row=0, column=7, sticky=tk.W, padx=(0, 12))
+
+        ttk.Button(filter_frame, text='Применить', command=self.refresh_tasks).grid(
+            row=0, column=8, padx=(0, 5)
+        )
+        ttk.Button(filter_frame, text='Сбросить', command=self.reset_filters).grid(
+            row=0, column=9
+        )
+
         table_frame = ttk.Frame(self, padding=10)
         table_frame.pack(fill=tk.BOTH, expand=True)
 
-        columns = ('id', 'title', 'description', 'priority', 'deadline', 'status')
+        columns = tuple(COLUMN_TITLES.keys())
         self.tree = ttk.Treeview(table_frame, columns=columns, show='headings', selectmode='browse')
 
-        self.tree.heading('id', text='ID')
-        self.tree.heading('title', text='Название')
-        self.tree.heading('description', text='Описание')
-        self.tree.heading('priority', text='Приоритет')
-        self.tree.heading('deadline', text='Срок')
-        self.tree.heading('status', text='Статус')
+        for col, title in COLUMN_TITLES.items():
+            if col in SORTABLE_COLUMNS:
+                self.tree.heading(col, text=title, command=lambda c=col: self.sort_by_column(c))
+            else:
+                self.tree.heading(col, text=title)
 
-        self.tree.column('id', width=45, anchor=tk.CENTER)
+        self.tree.column('id', width=55, anchor=tk.CENTER)
         self.tree.column('title', width=180)
-        self.tree.column('description', width=260)
-        self.tree.column('priority', width=100, anchor=tk.CENTER)
-        self.tree.column('deadline', width=110, anchor=tk.CENTER)
-        self.tree.column('status', width=110, anchor=tk.CENTER)
+        self.tree.column('description', width=270)
+        self.tree.column('priority', width=110, anchor=tk.CENTER)
+        self.tree.column('deadline', width=115, anchor=tk.CENTER)
+        self.tree.column('status', width=115, anchor=tk.CENTER)
 
         scrollbar = ttk.Scrollbar(table_frame, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=scrollbar.set)
@@ -130,6 +181,23 @@ class TaskManagerApp(tk.Tk):
         ttk.Button(btn_frame, text='Редактировать', command=self.edit_task).pack(side=tk.LEFT, padx=5)
         ttk.Button(btn_frame, text='Удалить', command=self.delete_task).pack(side=tk.LEFT, padx=5)
         ttk.Button(btn_frame, text='Обновить', command=self.refresh_tasks).pack(side=tk.RIGHT, padx=5)
+
+    def _update_headings(self) -> None:
+        for col, title in COLUMN_TITLES.items():
+            if col == self.sort_by:
+                arrow = ' ▼' if self.sort_reverse else ' ▲'
+                self.tree.heading(col, text=title + arrow)
+            else:
+                self.tree.heading(col, text=title)
+
+    def sort_by_column(self, col: str) -> None:
+        if self.sort_by == col:
+            self.sort_reverse = not self.sort_reverse
+        else:
+            self.sort_by = col
+            self.sort_reverse = False
+        self._update_headings()
+        self.refresh_tasks()
 
     def _get_selected_task_id(self) -> Optional[int]:
         selected = self.tree.selection()
@@ -157,8 +225,33 @@ class TaskManagerApp(tk.Tk):
             )
 
     def refresh_tasks(self) -> None:
-        tasks = logic.get_all_tasks()
-        self._populate_table(tasks)
+        date_from = self.date_from_entry.get().strip() or None
+        date_to = self.date_to_entry.get().strip() or None
+        status = self.status_filter.get()
+        priority = self.priority_filter.get()
+
+        try:
+            tasks = logic.get_filtered_tasks(
+                date_from=date_from,
+                date_to=date_to,
+                status=status,
+                priority=priority,
+                sort_by=self.sort_by,
+                reverse=self.sort_reverse,
+            )
+            self._populate_table(tasks)
+        except ValueError as err:
+            messagebox.showerror('Ошибка фильтрации', str(err))
+
+    def reset_filters(self) -> None:
+        self.date_from_entry.delete(0, tk.END)
+        self.date_to_entry.delete(0, tk.END)
+        self.status_filter.set('Все')
+        self.priority_filter.set('Все')
+        self.sort_by = 'id'
+        self.sort_reverse = False
+        self._update_headings()
+        self.refresh_tasks()
 
     def add_task(self) -> None:
         dialog = TaskDialog(self, 'Добавить задачу')
