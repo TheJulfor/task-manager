@@ -5,8 +5,22 @@ import db
 PRIORITIES: Tuple[str, ...] = ('Низкий', 'Средний', 'Высокий')
 STATUSES: Tuple[str, ...] = ('Новая', 'В процессе', 'Выполнена')
 
-def validate_task_data(title: str, priority: str, deadline: str, status: str) -> None:
-    """Проверяет корректность данных задачи перед сохранением.
+def parse_date(date_str: str) -> datetime:
+    """Преобразует строку формата ДД.ММ.ГГГГ в обьект datetime.
+
+    :param date_str: Строка с датой.
+    :type date_str: str
+    :raises ValueError: Если дата некорректна.
+    :return: Обьект datetime.
+    :rtype: datetime
+    """
+    try:
+        return datetime.strptime(date_str, '%d.%m.%Y')
+    except ValueError:
+        raise ValueError('Неверный формат даты. Используйте ДД.ММ.ГГГГ (например, 31.12.2026).')
+
+def validate_task_data(title: str, priority: str, deadline: str, status: str) -> str:
+    """Проверяет корректность данных задачи и возвращает нормализованную дату.
 
     :param title: Название задачи.
     :type title: str
@@ -17,8 +31,8 @@ def validate_task_data(title: str, priority: str, deadline: str, status: str) ->
     :param status: Статус задачи.
     :type status: str
     :raises ValueError: Если название пустое, дата некорректна или указаны недопустимые приоритет/статус.
-    :return: None
-    :rtype: None
+    :return: Нормализованная дата в формате ДД.ММ.ГГГГ.
+    :rtype: str
     """
 
     if not title.strip():
@@ -28,10 +42,7 @@ def validate_task_data(title: str, priority: str, deadline: str, status: str) ->
     if status not in STATUSES:
         raise ValueError(f'Недопустимый статус: {status}')
 
-    try:
-        datetime.strptime(deadline, '%d.%m.%Y')
-    except ValueError:
-        raise ValueError('Неверный формат даты. Используйте ДД.ММ.ГГГГ (например, 31.12.2026)')
+    return parse_date(deadline).strftime('%d.%m.%Y')
 
 def add_task(title: str, description: str, priority: str, deadline: str, status: str = 'Новая') -> Optional[int]:
     """Добавляет новую задачу в базу данных.
@@ -50,7 +61,7 @@ def add_task(title: str, description: str, priority: str, deadline: str, status:
     :rtype: Optional[int]
     """
 
-    validate_task_data(title, priority, deadline, status)
+    deadline = validate_task_data(title, priority, deadline, status)
 
     query = '''
     INSERT INTO tasks (title, description, priority, deadline, status)
@@ -101,7 +112,7 @@ def update_task(task_id: int, title: str, description: str, priority: str, deadl
     :rtype: bool
     """
 
-    validate_task_data(title, priority, deadline, status)
+    deadline = validate_task_data(title, priority, deadline, status)
 
     query = '''
     UPDATE tasks
@@ -154,23 +165,10 @@ def get_filtered_tasks(date_from: Optional[str] = None, date_to: Optional[str] =
     filters: List[str] = []
     params: List[Any] = []
 
-    if date_from:
-        try:
-            datetime.strptime(date_from, '%d.%m.%Y')
-        except ValueError:
-            raise ValueError('Неверный формат начальной даты. Используйте ДД.ММ.ГГГГ')
-        filters.append('deadline >= ?')
-        params.append(date_from)
+    dt_from: Optional[datetime] = parse_date(date_from) if date_from else None
+    dt_to: Optional[datetime] = parse_date(date_to) if date_to else None
 
-    if date_to:
-        try:
-            datetime.strptime(date_to, '%d.%m.%Y')
-        except ValueError:
-            raise ValueError('Неверный формат конечной даты. Используйте ДД.ММ.ГГГГ')
-        filters.append('deadline <= ?')
-        params.append(date_to)
-
-    if date_from and date_to and date_from > date_to:
+    if dt_from and dt_to and dt_from > dt_to:
         raise ValueError('Начальная дата не может быть позже конечной.')
 
     if status and status != 'Все':
@@ -190,12 +188,17 @@ def get_filtered_tasks(date_from: Optional[str] = None, date_to: Optional[str] =
 
     tasks = db.fetchall(query, tuple(params))
 
+    if dt_from:
+        tasks = [t for t in tasks if parse_date(t['deadline']) >= dt_from]
+    if dt_to:
+        tasks = [t for t in tasks if parse_date(t['deadline']) <= dt_to]
+
     if sort_by == 'priority':
         tasks = sorted(tasks, key=lambda t: PRIORITY_ORDER.get(t['priority'], 0), reverse=reverse)
     elif sort_by == 'status':
         tasks = sorted(tasks, key=lambda t: STATUS_ORDER.get(t['status'], 0), reverse=reverse)
     elif sort_by == 'deadline':
-        tasks = sorted(tasks, key=lambda t: t['deadline'], reverse=reverse)
+        tasks = sorted(tasks, key=lambda t: parse_date(t['deadline']), reverse=reverse)
     else:
         tasks = sorted(tasks, key=lambda t: t['id'], reverse=reverse)
 
